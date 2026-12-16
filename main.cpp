@@ -92,8 +92,8 @@ void saveResultsDialog(const Results& results) {
         cout << "\nСохранение отменено.\n";
         return;
     }
-    string filename = getUniqueFilename(name); // подбираем свободное имя файла
-    if (saveToFile(filename, results)) {
+    string filename; // имя созданного файла
+    if (saveToFile(name, results, filename)) {
         cout << "\nРезультаты сохранены в файл " << filename << endl;
     }
     else {
