@@ -1,5 +1,6 @@
 ﻿#include "Calculator.h"
 #include "Stack.h"
+#include <charconv>
 #include <cmath>
 #include <iomanip>
 #include <sstream>
@@ -44,28 +45,30 @@ int getPriority(char symbol) {
 }
 
 // Функция чтения числа из строки
-bool parseNumber(const string& expression, size_t& index, double& value) {
-    value = 0;
+ExpressionError parseNumber(const string& expression, size_t& index, double& value) {
+    string number;
     while (index < expression.size() and isDigit(expression[index])) { // целая часть
-        value = value * 10 + (expression[index] - '0');
-        index++;
+        number += expression[index++];
     }
     if (index < expression.size() and isDecimalSeparator(expression[index])) { // дробная часть
-        size_t separatorIndex = index; // запоминаем позицию разделителя
+        if (index + 1 == expression.size() or !isDigit(expression[index + 1])) {
+            return ErrorBadNumber; // после разделителя нет цифры
+        }
+        number += '.'; // заменяем запятую на точку
         index++;
-        if (index >= expression.size() or !isDigit(expression[index])) { // если после разделителя нет цифры
-            index = separatorIndex;
-            return false;
-        }
-        double divider = 1; // делитель для отделения дробной части
         while (index < expression.size() and isDigit(expression[index])) {
-            value = value * 10 + (expression[index] - '0');
-            divider *= 10;
-            index++;
+            number += expression[index++];
         }
-        value /= divider;
     }
-    return true;
+    auto result = from_chars(number.data(), number.data() + number.size(), value, chars_format::fixed);
+    if (result.ec == errc::result_out_of_range) {
+        if (number.find_first_not_of('0') == number.find('.')) { // дробь меньше минимального значения double
+            value = 0;
+            return ErrorNone;
+        }
+        return ErrorNumberTooBig;
+    }
+    return result.ec == errc() ? ErrorNone : ErrorBadNumber;
 }
 
 // Функция выполнения одной операции над двумя числами
@@ -122,7 +125,6 @@ ExpressionError calculateExpression(const string& expression, double& result, in
             error = ErrorBadNumber;
         }
         else if (isDigit(symbol) or symbol == '(') {
-            double value;
             if (!expectOperand) { // если перед числом или скобкой нет знака операции
                 error = ErrorSequence;
             }
@@ -130,16 +132,16 @@ ExpressionError calculateExpression(const string& expression, double& result, in
                 pushOperator(operators, symbol, position); // добавляем открывающую скобку в стек
                 index++;
             }
-            else if (!parseNumber(expression, index, value)) {
-                error = ErrorBadNumber;
-                position = static_cast<int>(index) + 1; // позиция разделителя
-            }
-            else if (!isfinite(value)) { // если число не помещается в double
-                error = ErrorNumberTooBig;
-            }
             else {
-                pushNumber(numbers, value); // добавляем число в стек
-                expectOperand = false;
+                double value;
+                error = parseNumber(expression, index, value);
+                if (error == ErrorBadNumber) {
+                    position = static_cast<int>(index) + 1; // позиция разделителя
+                }
+                else if (error == ErrorNone) {
+                    pushNumber(numbers, value); // добавляем число в стек
+                    expectOperand = false;
+                }
             }
         }
         else if (symbol == ')' or getPriority(symbol) > 0) {

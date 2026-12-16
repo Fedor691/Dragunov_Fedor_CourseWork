@@ -21,8 +21,6 @@ const unsigned char RusYoUpper = 168;             // буква 'Ё'
 const unsigned char FirstPrintableCode = 32;      // код пробела (первый печатный символ)
 const unsigned char KeyDELETE = 127;              // код служебного символа DEL (не печатается)
 
-const int MaxExpressionLength = 60;               // максимум символов выражения при вводе с клавиатуры
-
 // Функция для отображения русских букв в консоли
 void setRussianLocale() {
     setlocale(LC_ALL, "Russian");
@@ -63,7 +61,7 @@ bool cinLine(string& line, bool isFileName) {
         }
         char symbol = static_cast<char>(code);
         bool printable = code >= FirstPrintableCode and code != KeyDELETE; // проверка на печатный символ
-        if (isFileName ? isValidFileNameSymbol(symbol) : printable and line.size() < MaxExpressionLength) {
+        if (isFileName ? isValidFileNameSymbol(symbol) : printable) {
             line += symbol;
             cout << symbol;
         }

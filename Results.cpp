@@ -1,5 +1,8 @@
 ﻿#include "Results.h"
+#include <cerrno>
+#include <cstdio>
 #include <fstream>
+#include <sstream>
 using namespace std;
 
 const string Utf8Bom = "\xEF\xBB\xBF"; // метка в начале файла UTF-8
@@ -48,27 +51,25 @@ bool loadFromFile(const string& filename, Results& results) {
 }
 
 // Функция сохранения результатов в текстовый файл
-bool saveToFile(const string& filename, const Results& results) {
-    ofstream file(filename);
-    if (!file.is_open()) {
-        return false;
-    }
+bool saveToFile(const string& name, const Results& results, string& filename) {
+    ostringstream report;
     size_t errors = countErrors(results); // количество выражений с ошибками
-    file << "Результаты вычисления арифметических выражений" << endl
+    report << "Результаты вычисления арифметических выражений" << endl
         << "Всего выражений: " << results.size()
         << "; вычислено: " << results.size() - errors
         << "; с ошибками: " << errors << endl << endl;
-    printResults(file, results); // сохраняем результаты в файл
-    file.close();
-    return !file.fail();
-}
+    printResults(report, results);
 
-// Функция подбора свободного имени файла
-string getUniqueFilename(const string& name) {
-    string filename = name + ".txt";
+    FILE* file = nullptr;
+    filename = name + ".txt";
     int number = 1; // номер, добавляемый к имени файла
-    while (ifstream(filename).is_open()) { // пока файл с таким именем существует
+    while (fopen_s(&file, filename.c_str(), "wx") == EEXIST) { // создаем только новый файл
         filename = name + " (" + to_string(number++) + ").txt"; // имя вида "имя (1).txt"
     }
-    return filename;
+    if (!file) { // если файл не удалось создать
+        return false;
+    }
+    auto text = report.view();
+    bool saved = fwrite(text.data(), 1, text.size(), file) == text.size();
+    return fclose(file) == 0 and saved;
 }
